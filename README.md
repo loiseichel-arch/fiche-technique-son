@@ -4,4 +4,4 @@ Application web pour faire des fiches techniques son : patch list, circuits de r
 
 Elle s'ouvre dans le navigateur et marche hors ligne une fois ajoutée à l'écran d'accueil. Les fiches restent sur l'appareil ; aucune n'est envoyée ici.
 
-Bibliothèque utilisée : [jsPDF](https://github.com/parallax/jsPDF) 4.2.1 (licence MIT).
+Bibliothèques utilisées : [jsPDF](https://github.com/parallax/jsPDF) 4.2.1 (licence MIT) et [PDF.js](https://github.com/mozilla/pdf.js) 3.11.174 (licence Apache 2.0).

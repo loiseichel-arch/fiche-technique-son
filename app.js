@@ -2,7 +2,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const VERSION = 7;
+const VERSION = 8;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const norm = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
@@ -20,7 +20,7 @@ fr: {fiches:'Fiches', undo:'Annuler', redo:'Rétablir', vPatch:'Patch', vBoth:'L
  newF:'Nouvelle fiche', openF:'Ouvrir un fichier', dup:'Dupliquer', delF:'Supprimer', close:'Fermer', copy:'copie', cancel:'Annuler',
  delQ:n => `Supprimer « ${n} » de cet appareil ?`, delP:'Un fichier déjà enregistré n’est pas touché.',
  same:n => `« ${n} » est déjà sur cet appareil`, sameP:'Que faire de la fiche ouverte ?', repl:'Remplacer', both:'Garder les deux',
- bad:'Ce fichier n’est pas une fiche technique lisible.', fail:'L’enregistrement n’a pas abouti.', noEn:'Infos en anglais vides : le texte français est utilisé.', pdfKo:'Le PDF n’a pas pu être créé.', opened:'Fiche ouverte',
+ bad:'Ce fichier n’est pas une fiche technique lisible.', fail:'L’enregistrement n’a pas abouti.', noEn:'Infos en anglais vides : le texte français est utilisé.', pdfKo:'Le PDF n’a pas pu être créé.', export:'Exporter', preview:'Aperçu', wait:'Préparation de l’aperçu…', noPv:'L’aperçu ne s’affiche pas, mais tu peux exporter le PDF.', page:'Page', opened:'Fiche ouverte',
  title:'FICHE TECHNIQUE SON', patchT:'PATCH LIST', planT:'PLAN DE SCÈNE', suite:'suite'},
 en: {fiches:'Riders', undo:'Undo', redo:'Redo', vPatch:'Patch', vBoth:'Both', vPlan:'Plot', save:'Save',
  tInfos:'Info', tPatch:'Patch', tCirc:'Mixes', group:'Band', year:'Year', helloFr:'Opening in French', helloEn:'Opening in English', thanksFr:'Closing in French', thanksEn:'Closing in English', infoFr:'Notes in French', infoEn:'Notes in English',
@@ -34,7 +34,7 @@ en: {fiches:'Riders', undo:'Undo', redo:'Redo', vPatch:'Patch', vBoth:'Both', vP
  newF:'New rider', openF:'Open a file', dup:'Duplicate', delF:'Delete', close:'Close', copy:'copy', cancel:'Cancel',
  delQ:n => `Delete “${n}” from this device?`, delP:'A file you already saved is not affected.',
  same:n => `“${n}” is already on this device`, sameP:'What should happen to the opened rider?', repl:'Replace', both:'Keep both',
- bad:'This file is not a readable rider.', fail:'The file was not saved.', noEn:'English notes are empty: the French text is used.', pdfKo:'The PDF could not be made.', opened:'Rider opened',
+ bad:'This file is not a readable rider.', fail:'The file was not saved.', noEn:'English notes are empty: the French text is used.', pdfKo:'The PDF could not be made.', export:'Export', preview:'Preview', wait:'Preparing the preview…', noPv:'The preview does not show, but you can export the PDF.', page:'Page', opened:'Rider opened',
  title:'SOUND TECHNICAL RIDER', patchT:'INPUT LIST', planT:'STAGE PLOT', suite:'continued'}
 };
 
@@ -737,11 +737,52 @@ function makePdf() {
   { const n = CT.length, st = n > 1 ? Math.min(5, 9.5 / (n - 1)) : 0; contacts(148.5, 270, n > 1 ? 196.5 : 200, st, n > 1 ? Math.min(3.8, st * .8) : 4); }
   return doc;
 }
-$('bPdf').onclick = async () => {
-  document.activeElement?.blur?.();
-  if (store.lang === 'en' && !F.infoEn.trim() && F.infoFr.trim()) toast(t('noEn'));
-  let blob; try { blob = makePdf().output('blob'); } catch (e) { console.error(e); return toast(t('pdfKo')); }
-  try { await give(`${fname(`${store.lang === 'en' ? 'Tech rider' : 'FT SON'} ${nameOf(F)}`)}.pdf`, blob); } catch (e) { if (e?.name !== 'AbortError' && e?.code !== 'declined') toast(t('fail')); }
+/* ---------- Aperçu : le vrai PDF, dessiné par pdf.js ---------- */
+const pv = $('pv'), pages = $('pvPages'); let pvRun = 0, pvBlob = null, zoom = 1, libP = null;
+const pdfLib = () => libP ||= new Promise((ok, ko) => {
+  const s = document.createElement('script'); s.src = 'pdf.min.js';
+  s.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js'; ok(pdfjsLib); };
+  s.onerror = () => { libP = null; s.remove(); ko(new Error('pdf.js')); };
+  document.head.append(s);
+});
+const pvNote = s => { $('pvNote').textContent = s; $('pvNote').hidden = !s; };
+async function preview() {
+  const run = ++pvRun; pvBlob = null; $('pvGo').disabled = true; pvNote(t('wait'));
+  document.querySelectorAll('#pvLangs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === store.lang));
+  let blob; try { blob = makePdf().output('blob'); } catch (e) { console.error(e); pages.replaceChildren(); return pvNote(t('pdfKo')); }
+  pvBlob = blob; $('pvGo').disabled = false;
+  const note = store.lang === 'en' && !F.infoEn.trim() && F.infoFr.trim() ? t('noEn') : '';
+  let doc; try {
+    const lib = await pdfLib(); doc = await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer()), isEvalSupported:false}).promise;
+    const out = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      const p = await doc.getPage(i), v1 = p.getViewport({scale:1}), px = Math.min(2400, Math.max(1600, pages.clientWidth * (devicePixelRatio || 1) * 1.5)), v = p.getViewport({scale:px / Math.max(v1.width, v1.height * .75)});
+      const c = document.createElement('canvas'); c.width = Math.round(v.width); c.height = Math.round(v.height); c.setAttribute('role', 'img'); c.setAttribute('aria-label', `${t('page')} ${i}`);
+      await p.render({canvasContext:c.getContext('2d'), viewport:v}).promise;
+      if (run !== pvRun) return;
+      out.push(c);
+    }
+    pages.replaceChildren(...out); pvNote(note);
+  } catch (e) { console.error(e); if (run === pvRun) { pages.replaceChildren(); pvNote(t('noPv')); } }
+  finally { doc?.destroy(); }
+}
+const box = $('pvBox');
+function setZoom(z, cx = box.clientWidth / 2, cy = box.clientHeight / 2) { // garde sous les doigts le même point de la page
+  z = Math.min(5, Math.max(1, z)); const k = z / zoom, x = (box.scrollLeft + cx) * k - cx, y = (box.scrollTop + cy) * k - cy;
+  zoom = z; pages.style.width = z * 100 + '%'; box.scrollLeft = x; box.scrollTop = y;
+}
+let pinch = null; const two = e => { const [a, b] = e.touches, r = box.getBoundingClientRect(); return {d:Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x:(a.clientX + b.clientX) / 2 - r.left, y:(a.clientY + b.clientY) / 2 - r.top}; };
+box.addEventListener('touchstart', e => { if (e.touches.length === 2) { e.preventDefault(); pinch = {...two(e), z:zoom}; } else pinch = null; }, {passive:false});
+box.addEventListener('touchmove', e => { if (!pinch || e.touches.length !== 2) return; e.preventDefault(); const n = two(e); box.scrollLeft += pinch.x - n.x; box.scrollTop += pinch.y - n.y; pinch.x = n.x; pinch.y = n.y; setZoom(pinch.z * n.d / Math.max(1, pinch.d), n.x, n.y); }, {passive:false});
+for (const n of ['touchend', 'touchcancel']) box.addEventListener(n, e => { if (e.touches.length < 2) pinch = null; });
+$('pvIn').onclick = () => setZoom(zoom * 1.4); $('pvOut').onclick = () => setZoom(zoom / 1.4);
+$('bPdf').onclick = () => { document.activeElement?.blur?.(); pages.replaceChildren(); pv.showModal(); zoom = 1; pages.style.width = '100%'; box.scrollTop = 0; preview(); };
+$('pvLangs').onclick = e => { const l = e.target.dataset.lang; if (!l || l === store.lang) return; store.lang = l; all(); later(); preview(); };
+$('pvClose').onclick = () => pv.close();
+pv.addEventListener('close', () => { pvRun++; pvBlob = null; pages.replaceChildren(); });
+$('pvGo').onclick = async () => {
+  if (!pvBlob) return;
+  try { await give(`${fname(`${store.lang === 'en' ? 'Tech rider' : 'FT SON'} ${nameOf(F)}`)}.pdf`, pvBlob); } catch (e) { if (e?.name !== 'AbortError' && e?.code !== 'declined') pvNote(t('fail')); }
 };
 
 /* ---------- Départ ---------- */
