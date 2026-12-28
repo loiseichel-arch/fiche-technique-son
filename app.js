@@ -2,7 +2,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const VERSION = 8;
+const VERSION = 9;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const norm = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
@@ -20,7 +20,7 @@ fr: {fiches:'Fiches', undo:'Annuler', redo:'Rétablir', vPatch:'Patch', vBoth:'L
  newF:'Nouvelle fiche', openF:'Ouvrir un fichier', dup:'Dupliquer', delF:'Supprimer', close:'Fermer', copy:'copie', cancel:'Annuler',
  delQ:n => `Supprimer « ${n} » de cet appareil ?`, delP:'Un fichier déjà enregistré n’est pas touché.',
  same:n => `« ${n} » est déjà sur cet appareil`, sameP:'Que faire de la fiche ouverte ?', repl:'Remplacer', both:'Garder les deux',
- bad:'Ce fichier n’est pas une fiche technique lisible.', fail:'L’enregistrement n’a pas abouti.', noEn:'Infos en anglais vides : le texte français est utilisé.', pdfKo:'Le PDF n’a pas pu être créé.', export:'Exporter', preview:'Aperçu', wait:'Préparation de l’aperçu…', noPv:'L’aperçu ne s’affiche pas, mais tu peux exporter le PDF.', page:'Page', opened:'Fiche ouverte',
+ bad:'Ce fichier n’est pas une fiche technique lisible.', fail:'L’enregistrement n’a pas abouti.', noEn:'Infos en anglais vides : le texte français est utilisé.', pdfKo:'Le PDF n’a pas pu être créé.', export:'Exporter', std:'Standard', one:'1 page', long:'Trop long pour tenir sur 1 page en restant lisible : affiché en Standard.', preview:'Aperçu', wait:'Préparation de l’aperçu…', noPv:'L’aperçu ne s’affiche pas, mais tu peux exporter le PDF.', page:'Page', opened:'Fiche ouverte',
  title:'FICHE TECHNIQUE SON', patchT:'PATCH LIST', planT:'PLAN DE SCÈNE', suite:'suite'},
 en: {fiches:'Riders', undo:'Undo', redo:'Redo', vPatch:'Patch', vBoth:'Both', vPlan:'Plot', save:'Save',
  tInfos:'Info', tPatch:'Patch', tCirc:'Mixes', group:'Band', year:'Year', helloFr:'Opening in French', helloEn:'Opening in English', thanksFr:'Closing in French', thanksEn:'Closing in English', infoFr:'Notes in French', infoEn:'Notes in English',
@@ -34,7 +34,7 @@ en: {fiches:'Riders', undo:'Undo', redo:'Redo', vPatch:'Patch', vBoth:'Both', vP
  newF:'New rider', openF:'Open a file', dup:'Duplicate', delF:'Delete', close:'Close', copy:'copy', cancel:'Cancel',
  delQ:n => `Delete “${n}” from this device?`, delP:'A file you already saved is not affected.',
  same:n => `“${n}” is already on this device`, sameP:'What should happen to the opened rider?', repl:'Replace', both:'Keep both',
- bad:'This file is not a readable rider.', fail:'The file was not saved.', noEn:'English notes are empty: the French text is used.', pdfKo:'The PDF could not be made.', export:'Export', preview:'Preview', wait:'Preparing the preview…', noPv:'The preview does not show, but you can export the PDF.', page:'Page', opened:'Rider opened',
+ bad:'This file is not a readable rider.', fail:'The file was not saved.', noEn:'English notes are empty: the French text is used.', pdfKo:'The PDF could not be made.', export:'Export', std:'Standard', one:'1 page', long:'Too long to stay readable on 1 page: shown as Standard.', preview:'Preview', wait:'Preparing the preview…', noPv:'The preview does not show, but you can export the PDF.', page:'Page', opened:'Rider opened',
  title:'SOUND TECHNICAL RIDER', patchT:'INPUT LIST', planT:'STAGE PLOT', suite:'continued'}
 };
 
@@ -50,14 +50,14 @@ const person = (role = 'son', o = {}) => ({id:uid(), role, title:'', name:'', ma
 const PHR = ['retFr', 'retEn', 'sideFr', 'sideEn'];
 const fresh = () => ({...blank(), year:String(new Date().getFullYear()), infoFr:INFO.fr, infoEn:INFO.en, contacts:[person('son', store.contact)]});
 // phrases des retours et des sides ; null = calculée depuis les circuits
-const blank = () => ({phr:{retFr:null, retEn:null, sideFr:null, sideEn:null}, app:'fiche-son', v:1, id:uid(), name:'', year:'', infoFr:'', infoEn:'', ...POLI, contacts:[person()], rows:[row()], circuits:[], items:{}, dirty:false});
+const blank = () => ({phr:{retFr:null, retEn:null, sideFr:null, sideEn:null}, app:'fiche-son', v:1, id:uid(), name:'', year:'', infoFr:'', infoEn:'', ...POLI, contacts:[person()], rows:[row()], circuits:[], items:{}, onePage:false, dirty:false});
 const str = (v, n = 4000) => typeof v === 'string' ? v.slice(0, n) : typeof v === 'number' ? String(v) : '';
 const lim = (v, a, b, d) => Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d;
 const okId = v => /^[a-z0-9]{1,40}$/i.test(v || '') ? v : uid();
 function clean(o) { // relit une fiche venue d'un fichier ou du navigateur
   if (!o || o.app !== 'fiche-son' || !Array.isArray(o.rows)) return null;
   const f = blank();
-  f.id = okId(o.id); f.dirty = !!o.dirty;
+  f.id = okId(o.id); f.dirty = !!o.dirty; f.onePage = !!o.onePage;
   for (const k of ['name','year','infoFr','infoEn']) f[k] = str(o[k]);
   for (const k in POLI) f[k] = typeof o[k] === 'string' ? str(o[k], 300) : /hello/.test(k) && /^\s*(bonjour|hello)/i.test(f['info' + k.slice(-2)]) || /thanks/.test(k) && /(merci|thank)/i.test(f['info' + k.slice(-2)]) ? '' : POLI[k];
   f.contacts = Array.isArray(o.contacts) ? o.contacts.slice(0, 8).map(c => person(ROLES.includes(c?.role) ? c.role : 'autre', {title:str(c?.title, 100), name:str(c?.name, 300), mail:str(c?.mail, 300), tel:str(c?.tel, 100)}))
@@ -714,26 +714,43 @@ function makePdf() {
   while (rows.length && vide(rows[rows.length - 1])) rows.pop();
   const cw = [13, 67, 60, 40], cx = cw.map((_, i) => 15 + cw.slice(0, i).reduce((a, b) => a + b, 0)), hd = ['', t('instru'), t('mic'), t('stand')].map(s => s.toUpperCase());
   let i = 0, first = true;
+  const line = (cells, head, h, mm = 3.8) => { doc.setDrawColor('#111111'); doc.setLineWidth(.2); cells.forEach((s, j) => { if (head && j) doc.setFillColor('#d0d0d0'); doc.rect(cx[j], y, cw[j], h, head && j ? 'FD' : 'S'); if (s) put(s, cx[j] + cw[j] / 2, y + h / 2 + mm * .355, mm, head ? 'bold' : 'normal', 'center', cw[j] - 2); }); y += h; };
+  const cells = i => [String(i + 1), ...['instru','mic','pied'].map(k => rows[i][k].trim())];
+  const stage = (X, Y, S) => {
+    doc.setLineJoin('round'); doc.setDrawColor('#111111'); doc.setLineWidth(.5 * Math.sqrt(S)); doc.rect(X, Y, W * S, H * S, 'S');
+    for (const k of order(F)) for (const s of shapes(F, k)) {
+      doc.setLineWidth(.35 * S);
+      if (s.t === 'poly') { doc.setFillColor(s.fill); doc.lines(s.pts.slice(1).map((p, j) => [(p[0] - s.pts[j][0]) * S, (p[1] - s.pts[j][1]) * S]), X + s.pts[0][0] * S, Y + s.pts[0][1] * S, [1, 1], 'FD', true); }
+      else if (s.t === 'circ') { doc.setFillColor(s.fill); doc.circle(X + s.x * S, Y + s.y * S, s.r * S, 'FD'); }
+      else { doc.setFont('helvetica', 'bold'); doc.setFontSize(s.size * S * PT); doc.setTextColor(s.fill); const q = pdfText(s.s), a = s.r * Math.PI / 180, hw = doc.getTextWidth(q) / 2, b = s.size * S * .36; doc.text(q, X + s.x * S - hw * Math.cos(a) - b * Math.sin(a), Y + s.y * S - hw * Math.sin(a) + b * Math.cos(a), {angle:-s.r}); }
+    }
+    doc.setTextColor('#111111');
+  };
+  if (F.onePage) { // tout sur une page : patch, plan, merci, contacts
+    const n = rows.length ? rows.length + 1 : 0, head = n ? 9 : 0, room = 287 - foot - (thanks ? 16 : 8) - 5 - y - head - 10; // place pour le tableau et le plan
+    let S = 180 / W, h = 0; const ok = doc.getNumberOfPages() === 1;
+    if (n) { h = Math.min(7.4, (room - H * S) / n); if (h < 4.8) { h = 4.5; S = Math.min(S, (room - n * h) / H); } } else S = Math.min(S, room / H);
+    if (ok && S >= .5) {
+      if (n) { put(`${t('patchT')} ${title}`, 105, y + 3, 5, 'bold', 'center', 180); y += 9; const mm = 3.8 * Math.min(1, h / 5.4); line(hd, true, h, mm); for (let j = 0; j < rows.length; j++) line(cells(j), false, h, mm); }
+      put(`${t('planT')} ${title}`, 105, y + 7.5, 5, 'bold', 'center', 180); y += 10;
+      stage(105 - W * S / 2, y, S); y += H * S + 5; put(t('front'), 105, y, 3.8, 'bold');
+      if (thanks) put(thanks, 105, y + 8, 5, 'bold', 'center', 180);
+      contact(); return doc;
+    }
+    doc.tooLong = true;
+  }
   while (i < rows.length) {
     if (!first || y > 240 - foot - keep) { contact(); doc.addPage('a4', 'portrait'); y = 20; }
     put(`${t('patchT')} ${title}` + (first ? '' : ` (${t('suite')})`), 105, y + 3, 5, 'bold', 'center', 180); y += 9;
     const room = 279 - foot - keep - y, left = rows.length - i, h = Math.max(5.4, Math.min(7.4, room / (left + 1))), n = Math.min(left, Math.floor(room / h + .001) - 1);
-    const line = (cells, head) => { doc.setDrawColor('#111111'); doc.setLineWidth(.2); cells.forEach((s, j) => { if (head && j) doc.setFillColor('#d0d0d0'); doc.rect(cx[j], y, cw[j], h, head && j ? 'FD' : 'S'); if (s) put(s, cx[j] + cw[j] / 2, y + h / 2 + 1.35, 3.8, head ? 'bold' : 'normal', 'center', cw[j] - 2); }); y += h; };
-    line(hd, true); for (let j = 0; j < n; j++, i++) line([String(i + 1), ...['instru','mic','pied'].map(k => rows[i][k].trim())]);
+    line(hd, true, h); for (let j = 0; j < n; j++, i++) line(cells(i), false, h);
     first = false;
   }
   if (thanks) { if (y > 276 - foot) { contact(); doc.addPage('a4', 'portrait'); y = 20; } put(thanks, 105, y + 9, 5, 'bold', 'center', 180); }
   contact();
   // plan
   doc.addPage('a4', 'landscape'); put(`${t('planT')} ${title}`, 148.5, 13, 5.6, 'bold', 'center', 270);
-  const X = 10, Y = 19; doc.setLineJoin('round'); doc.setDrawColor('#111111'); doc.setLineWidth(.5); doc.rect(X, Y, W, H, 'S');
-  for (const k of order(F)) for (const s of shapes(F, k)) {
-    doc.setLineWidth(.35);
-    if (s.t === 'poly') { doc.setFillColor(s.fill); doc.lines(s.pts.slice(1).map((p, j) => [p[0] - s.pts[j][0], p[1] - s.pts[j][1]]), X + s.pts[0][0], Y + s.pts[0][1], [1, 1], 'FD', true); }
-    else if (s.t === 'circ') { doc.setFillColor(s.fill); doc.circle(X + s.x, Y + s.y, s.r, 'FD'); }
-    else { doc.setFont('helvetica', 'bold'); doc.setFontSize(s.size * PT); doc.setTextColor(s.fill); const q = pdfText(s.s), a = s.r * Math.PI / 180, hw = doc.getTextWidth(q) / 2, b = s.size * .36; doc.text(q, X + s.x - hw * Math.cos(a) - b * Math.sin(a), Y + s.y - hw * Math.sin(a) + b * Math.cos(a), {angle:-s.r}); }
-  }
-  doc.setTextColor('#111111'); put(t('front'), 148.5, 190, 4.6, 'bold');
+  stage(10, 19, 1); put(t('front'), 148.5, 190, 4.6, 'bold');
   { const n = CT.length, st = n > 1 ? Math.min(5, 9.5 / (n - 1)) : 0; contacts(148.5, 270, n > 1 ? 196.5 : 200, st, n > 1 ? Math.min(3.8, st * .8) : 4); }
   return doc;
 }
@@ -749,9 +766,10 @@ const pvNote = s => { $('pvNote').textContent = s; $('pvNote').hidden = !s; };
 async function preview() {
   const run = ++pvRun; pvBlob = null; $('pvGo').disabled = true; pvNote(t('wait'));
   document.querySelectorAll('#pvLangs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === store.lang));
-  let blob; try { blob = makePdf().output('blob'); } catch (e) { console.error(e); pages.replaceChildren(); return pvNote(t('pdfKo')); }
+  document.querySelectorAll('#pvMode button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.one === '1') === F.onePage));
+  let blob, long; try { const d = makePdf(); long = d.tooLong; blob = d.output('blob'); } catch (e) { console.error(e); pages.replaceChildren(); return pvNote(t('pdfKo')); }
   pvBlob = blob; $('pvGo').disabled = false;
-  const note = store.lang === 'en' && !F.infoEn.trim() && F.infoFr.trim() ? t('noEn') : '';
+  const note = [long && t('long'), store.lang === 'en' && !F.infoEn.trim() && F.infoFr.trim() && t('noEn')].filter(Boolean).join(' ');
   let doc; try {
     const lib = await pdfLib(); doc = await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer()), isEvalSupported:false}).promise;
     const out = [];
@@ -778,6 +796,7 @@ for (const n of ['touchend', 'touchcancel']) box.addEventListener(n, e => { if (
 $('pvIn').onclick = () => setZoom(zoom * 1.4); $('pvOut').onclick = () => setZoom(zoom / 1.4);
 $('bPdf').onclick = () => { document.activeElement?.blur?.(); pages.replaceChildren(); pv.showModal(); zoom = 1; pages.style.width = '100%'; box.scrollTop = 0; preview(); };
 $('pvLangs').onclick = e => { const l = e.target.dataset.lang; if (!l || l === store.lang) return; store.lang = l; all(); later(); preview(); };
+$('pvMode').onclick = e => { const o = e.target.dataset.one; if (!o || (o === '1') === F.onePage) return; mark(); F.onePage = o === '1'; head(); later(); preview(); };
 $('pvClose').onclick = () => pv.close();
 pv.addEventListener('close', () => { pvRun++; pvBlob = null; pages.replaceChildren(); });
 $('pvGo').onclick = async () => {
