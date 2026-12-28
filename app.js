@@ -2,6 +2,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const VERSION = 7;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const norm = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
@@ -376,6 +377,7 @@ svg.addEventListener('pointerdown', e => {
   e.preventDefault();
   if (document.activeElement && document.activeElement !== svg) document.activeElement.blur();
   svg.focus({preventScroll:true});
+  if (e.isPrimary) { ptr.clear(); G = null; guides = []; } // premier doigt posé : on oublie ceux dont l'iPad n'a pas signalé la fin
   try { svg.setPointerCapture(e.pointerId); } catch {}
   const p = pt(e); ptr.set(e.pointerId, p);
   if (ptr.size === 2 && sel && F.items[sel]) {
@@ -419,7 +421,9 @@ svg.addEventListener('pointermove', e => {
   fix(it); drawPlan();
 });
 const end = e => { if (!ptr.delete(e.pointerId)) return; if (guides.length) { guides = []; drawPlan(); } if (G?.moved) { later(); head(); } if (ptr.size) { if (G?.m === 'two') G = null; } else G = null; };
-svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) svg.addEventListener(n, end);
+const letGo = () => { if (G?.moved) later(); ptr.clear(); G = null; if (guides.length) { guides = []; drawPlan(); } };
+addEventListener('blur', letGo); document.addEventListener('visibilitychange', () => document.hidden && letGo());
 svg.addEventListener('keydown', e => {
   if (!sel) return;
   const d = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]}[e.key];
@@ -517,7 +521,7 @@ R.addEventListener('pointermove', e => {
   if (prev && e.clientY < mid(prev)) { D.el.after(prev); D.moved = true; } else if (next && e.clientY > mid(next)) { D.el.before(next); D.moved = true; }
 });
 const drop = () => { if (!D) return; const d = D; D = null; d.el.classList.remove('drag'); if (d.moved) { const ids = [...R.children].map(x => x.dataset.id); mark(); F.rows.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)); drawRows(); done(); } };
-R.addEventListener('pointerup', drop); R.addEventListener('pointercancel', drop);
+for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) R.addEventListener(n, drop);
 // propositions sous la case : postes de cette fiche, micros et pieds de la mémoire
 let chipFor = null, chipDo = [];
 const hideChips = () => { $('chips').hidden = true; chipFor = null; };
@@ -637,7 +641,7 @@ function listing() {
     dup:f => { const c = JSON.parse(JSON.stringify(f)); c.id = uid(); c.name = (f.name + ' ' + t('copy')).trim(); c.dirty = true; store.list.unshift(c); persist(); listing(); },
     del:f => ask(t('delQ')(nameOf(f)), t('delP'), [[t('delF'), () => { store.mem = pool([...store.mem, ...learn(f.rows)], (a, b) => a + b); store.list.splice(store.list.indexOf(f), 1); if (!store.list.length) store.list.push(fresh()); if (F === f) setF(store.list[0]); persist(); listing(); }], [t('cancel'), listing]])
   };
-  dlg.innerHTML = `<h2>${esc(t('fiches'))}</h2>${store.list.map((f, i) => `<div class="li"><button data-do="go" data-i="${i}">${esc(nameOf(f))}<small>${f === F ? '●' : ''}</small></button><button data-do="dup" data-i="${i}">${esc(t('dup'))}</button><button data-do="del" data-i="${i}">${esc(t('delF'))}</button></div>`).join('')}<div class="acts"><button class="main" data-do="new">${esc(t('newF'))}</button><button data-do="open">${esc(t('openF'))}</button><button data-do="close" style="margin-left:auto">${esc(t('close'))}</button></div>`;
+  dlg.innerHTML = `<h2>${esc(t('fiches'))}</h2>${store.list.map((f, i) => `<div class="li"><button data-do="go" data-i="${i}">${esc(nameOf(f))}<small>${f === F ? '●' : ''}</small></button><button data-do="dup" data-i="${i}">${esc(t('dup'))}</button><button data-do="del" data-i="${i}">${esc(t('delF'))}</button></div>`).join('')}<div class="acts"><button class="main" data-do="new">${esc(t('newF'))}</button><button data-do="open">${esc(t('openF'))}</button><button data-do="close" style="margin-left:auto">${esc(t('close'))}</button></div><p class="hint">Version ${VERSION}</p>`;
   if (!dlg.open) dlg.showModal();
 }
 dlg.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) dlgDo[b.dataset.do]?.(store.list[b.dataset.i]); });
