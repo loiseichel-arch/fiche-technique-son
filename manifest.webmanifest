@@ -1,0 +1,1 @@
+{"name": "Fiche technique son", "short_name": "Fiche son", "start_url": "./index.html", "scope": "./", "display": "standalone", "background_color": "#e3e3df", "theme_color": "#e3e3df", "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png"}]}

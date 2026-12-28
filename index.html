@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Fiche technique son</title>
+<meta name="claude:search" content="Outil pour créer des fiches techniques son de groupes : patch list vide à remplir, circuits de retours, et plan de scène qui se construit en direct avec zones, retours, in-ears, 220V et micros chant. Tout se déplace, s'agrandit et tourne au doigt. Export PDF en français ou en anglais. Stage plot and input list editor, tech rider maker.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<meta name="apple-mobile-web-app-title" content="Fiche son">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e3e3df,#161615);--pane:light-dark(#fff,#222220);--ink:light-dark(#171716,#f1f1ec);--soft:light-dark(#5d5d58,#a9a9a2);--line:light-dark(#c9c9c3,#41413d);--red:light-dark(#c8141b,#ff6a63);--on:light-dark(#171716,#f1f1ec);--onink:light-dark(#fff,#171716)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Helvetica Neue",Helvetica,Arial,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-text-size-adjust:100%}
+button,input,textarea,select{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--pane);border-radius:6px;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+button:disabled{opacity:.35;cursor:default}
+button.main,button[aria-pressed=true],[role=tab][aria-selected=true]{background:var(--on);color:var(--onink);border-color:var(--on)}
+input,textarea{font-size:16px;border:1px solid var(--line);background:var(--pane);border-radius:6px;padding:9px 10px;width:100%}
+:focus-visible{outline:3px solid light-dark(#2f66c8,#8db4ff);outline-offset:-1px}
+[hidden]{display:none!important}
+.sq{width:44px;padding:0;flex:none;font-size:20px}
+.seg{display:flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:6px 0 0 6px;margin:0}.seg button:last-child{border-radius:0 6px 6px 0}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top,0px))}
+header h1{font-size:20px;line-height:1.1;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#who{flex:1 1 150px}#state{font-size:13px;color:var(--soft)}#state.todo{color:var(--red)}
+main{flex:1;min-height:0;display:grid;gap:10px;padding:0 12px 12px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+main[data-view=patch],main[data-view=plan]{grid-template-columns:minmax(0,1fr)}
+main[data-view=patch] #right,main[data-view=plan] #left{display:none}
+#left,#right{background:var(--pane);border-radius:8px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+@media(max-width:1000px){main[data-view=both]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.05fr) minmax(0,1fr)}main[data-view=both] #right{order:-1}}
+</style>
+<header>
+  <button id="bList" data-t="fiches"></button>
+  <div id="who"><h1 id="hName"></h1><div id="state" role="status"></div></div>
+  <button id="bUndo" class="sq" data-l="undo">↶</button>
+  <button id="bRedo" class="sq" data-l="redo">↷</button>
+  <div class="seg" role="group" id="views">
+    <button data-view="patch" data-t="vPatch"></button><button data-view="both" data-t="vBoth"></button><button data-view="plan" data-t="vPlan"></button>
+  </div>
+  <div class="seg" role="group" id="langs"><button data-lang="fr">FR</button><button data-lang="en">EN</button></div>
+  <button id="bSave" data-t="save"></button>
+  <button id="bPdf" class="main">PDF</button>
+</header>
+<main id="main" data-view="both">
+
+<style>
+[role=tablist]{display:flex;gap:6px;padding:10px 10px 0}
+.body{flex:1;overflow:auto;padding:10px;-webkit-overflow-scrolling:touch}
+.grid{min-width:560px}
+.r{display:grid;grid-template-columns:48px 1.7fr 1.6fr 1.05fr .8fr 1.1fr 46px 32px;align-items:stretch;border-bottom:1px solid var(--line)}
+.r.head{position:sticky;top:-10px;z-index:2;background:var(--pane);font-size:13px;color:var(--soft);padding:6px 0}
+.r.head span{padding:0 6px}.r.head span:nth-child(n+6){color:var(--red)}
+.r input:not([type=checkbox]){border:0;border-left:1px solid var(--line);border-radius:0;padding:10px 4px 10px 5px;background:none;height:44px}
+.r .n{display:grid;place-items:center;font-weight:700;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.r .n{grid-auto-flow:column;gap:3px;place-content:center}.r .n i{font-style:normal;font-weight:400;font-size:20px;line-height:1;color:var(--soft)}
+#chips span{display:flex}#chips small{margin-left:7px;color:var(--soft)}#chips .no{width:36px;padding:0;margin-left:-1px;border-radius:0 6px 6px 0;color:var(--soft)}#chips span>button:first-child:not(:last-child){border-radius:6px 0 0 6px}
+.r.drag{background:light-dark(#eceae0,#3a3a35)}
+.r label{display:grid;place-items:center;border-left:1px solid var(--line)}
+.r input[type=checkbox]{appearance:none;-webkit-appearance:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--line);margin:0;padding:0;cursor:pointer}
+.r input[type=checkbox]:checked{background:#e0141b;border-color:#e0141b}
+.r .x,.c .x{border:0;background:none;padding:0;color:var(--soft);font-size:20px}
+.hint{color:var(--soft);font-size:14px;margin:10px 2px;max-width:62ch}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#chips{position:fixed;z-index:9;display:flex;flex-wrap:wrap;gap:6px;padding:6px;background:var(--pane);border:1px solid var(--line);border-radius:8px;max-width:360px;box-shadow:0 6px 20px #0004}
+.f{display:grid;gap:10px;grid-template-columns:2fr 1fr}.f>label,.two label{display:block;font-size:14px;color:var(--soft)}.f>label input,.two textarea{color:var(--ink);margin-top:3px}
+.two{display:grid;gap:10px;grid-template-columns:1fr 1fr;margin:12px 0}
+.phr{margin-top:6px}.phr label[hidden]{display:block!important;visibility:hidden;height:0}.phr textarea{min-height:0!important;resize:none}
+.two textarea{min-height:130px;resize:vertical;line-height:1.45}
+.f3{grid-template-columns:1fr 1fr 1fr}
+@media(max-width:560px){.two,.f3{grid-template-columns:1fr}}
+.c{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.c b{flex:0 0 74px}.c .num{width:84px;text-align:center;font-weight:700}
+.step{display:flex;align-items:center;gap:6px}.step output{min-width:22px;text-align:center}
+</style>
+<section id="left">
+  <div role="tablist">
+    <button role="tab" data-tab="infos" data-t="tInfos"></button><button role="tab" data-tab="patch" data-t="tPatch"></button><button role="tab" data-tab="circ" data-t="tCirc"></button>
+  </div>
+  <div class="body" id="pInfos">
+    <div class="f"><label><span data-t="group"></span><input id="iName" autocomplete="off"></label><label><span data-t="year"></span><input id="iYear" autocomplete="off"></label></div>
+    <div class="two"><label><span data-t="infoFr"></span><textarea id="iInfoFr" lang="fr"></textarea></label><label><span data-t="infoEn"></span><textarea id="iInfoEn" lang="en"></textarea></label></div>
+    <div id="phrT"><p class="hint" data-t="phrT" style="margin:0 2px"></p><div class="two phr"><label><textarea id="p_retFr" rows="3" lang="fr" aria-label="retFr"></textarea><button hidden>Auto</button></label><label><textarea id="p_retEn" rows="3" lang="en" aria-label="retEn"></textarea><button hidden>Auto</button></label><label><textarea id="p_sideFr" rows="3" lang="fr" aria-label="sideFr"></textarea><button hidden>Auto</button></label><label><textarea id="p_sideEn" rows="3" lang="en" aria-label="sideEn"></textarea><button hidden>Auto</button></label></div></div>
+    <div class="f f3"><label><span data-t="contact"></span><input id="iCName" autocomplete="off"></label><label><span data-t="mail"></span><input id="iCMail" inputmode="email" autocapitalize="off" autocomplete="off"></label><label><span data-t="phone"></span><input id="iCTel" inputmode="tel" autocomplete="off"></label></div>
+  </div>
+  <div class="body" id="pPatch">
+    <div class="grid"><div class="r head"><span>N°</span><span data-t="instru"></span><span data-t="mic"></span><span data-t="stand"></span><span>Insert</span><span data-t="poste"></span><span data-t="vox"></span><span></span></div><div id="rows"></div></div>
+    <div class="acts"><button id="bRow" data-t="addRow"></button></div>
+    <p class="hint" data-t="hPatch"></p>
+  </div>
+  <div class="body" id="pCirc">
+    <div class="acts" style="margin:0 0 6px"><button data-add="wedge" data-t="addWedge"></button><button data-add="ear" data-t="addEar"></button><button data-add="side" data-t="addSide"></button></div>
+    <div id="circs"></div>
+    <p class="hint" data-t="hCirc"></p>
+  </div>
+</section>
+
+<style>
+#bar{display:flex;flex-wrap:wrap;gap:8px;padding:10px 10px 0}
+#stage{flex:1;min-height:0;display:grid;padding:4px}
+#stage svg{width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;outline-offset:-3px}
+#right{container-type:inline-size}
+#insp{align-content:center;display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:64px;padding:8px 10px;border-top:1px solid var(--line)}
+#insp input{width:130px;flex:1 1 110px;max-width:220px;font-weight:700}
+#insp .sw{width:32px;min-height:44px;padding:0;border-radius:6px;border:2px solid var(--line)}#insp .sw[aria-pressed=true]{border-color:var(--ink)}
+@container (max-width:760px){#insp{height:117px;flex:none}}
+#insp p{margin:0;font-size:14px;color:var(--soft)}
+</style>
+<section id="right">
+  <div id="bar"><button id="bPow" data-t="addPow"></button><button id="bZone" data-t="addZone"></button><button id="bMag" data-t="magnet"></button><button id="bShow"></button></div>
+  <div id="stage"><svg id="svg" viewBox="-10 -10 297 185" tabindex="0" role="application"><g id="draw"></g><g id="sel"></g><rect id="hit" x="-10" y="-10" width="297" height="185" fill="transparent"/></svg></div>
+  <div id="insp"></div>
+</section>
+</main>
+
+<div id="chips" hidden></div>
+<style>
+dialog{border:0;border-radius:10px;background:var(--pane);color:var(--ink);width:min(560px,calc(100vw - 32px));max-height:86vh;padding:18px}
+dialog::backdrop{background:#0008}
+dialog h2{margin:0 0 10px;font-size:22px}
+.li{display:flex;gap:6px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}.li>button:first-child{flex:1;text-align:left;border:0;font-weight:700;overflow:hidden;text-overflow:ellipsis}.li small{font-weight:400;color:var(--soft);margin-left:8px}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--on);color:var(--onink);padding:12px 16px;border-radius:8px;z-index:20;max-width:min(520px,90vw)}
+</style>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden></div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<script src="jspdf.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
