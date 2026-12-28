@@ -8,7 +8,7 @@ const norm = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
 /* ---------- Textes ---------- */
 const T = {
 fr: {fiches:'Fiches', undo:'Annuler', redo:'Rétablir', vPatch:'Patch', vBoth:'Les deux', vPlan:'Plan', save:'Enregistrer',
- tInfos:'Infos', tPatch:'Patch', tCirc:'Circuits', group:'Groupe', year:'Année', infoFr:'Infos en français', infoEn:'Infos en anglais',
+ tInfos:'Infos', tPatch:'Patch', tCirc:'Circuits', group:'Groupe', year:'Année', helloFr:'Début en français', helloEn:'Début en anglais', thanksFr:'Fin en français', thanksEn:'Fin en anglais', infoFr:'Infos en français', infoEn:'Infos en anglais',
  phrT:'Phrases calculées depuis les circuits', addContact:'+ Contact', role:'Titre', cname:'Nom', roles:{son:'Contact son', regie:'Contact régie', lumiere:'Contact lumière', prod:'Contact production', autre:'Autre titre'}, mail:'E-mail', phone:'Téléphone', instru:'Instru', mic:'Mic', stand:'Pied', poste:'Poste', vox:'Chant',
  addRow:'+ Ligne', forget:'Oublier', hPatch:'Glisse ≡ pour déplacer une ligne. Poste et Chant (en rouge) ne sont pas dans le PDF. Un même poste sur plusieurs lignes fait une seule zone. Sous Mic et Pied, touche une proposition pour la prendre, × pour l’oublier.',
  addWedge:'+ Retour', addEar:'+ Ear', addSide:'+ Sides', hCirc:'Les numéros se suivent tout seuls. Tape dans la case pour en imposer un, vide-la pour revenir au numéro automatique.',
@@ -22,7 +22,7 @@ fr: {fiches:'Fiches', undo:'Annuler', redo:'Rétablir', vPatch:'Patch', vBoth:'L
  bad:'Ce fichier n’est pas une fiche technique lisible.', fail:'L’enregistrement n’a pas abouti.', noEn:'Infos en anglais vides : le texte français est utilisé.', pdfKo:'Le PDF n’a pas pu être créé.', opened:'Fiche ouverte',
  title:'FICHE TECHNIQUE SON', patchT:'PATCH LIST', planT:'PLAN DE SCÈNE', suite:'suite'},
 en: {fiches:'Riders', undo:'Undo', redo:'Redo', vPatch:'Patch', vBoth:'Both', vPlan:'Plot', save:'Save',
- tInfos:'Info', tPatch:'Patch', tCirc:'Mixes', group:'Band', year:'Year', infoFr:'Notes in French', infoEn:'Notes in English',
+ tInfos:'Info', tPatch:'Patch', tCirc:'Mixes', group:'Band', year:'Year', helloFr:'Opening in French', helloEn:'Opening in English', thanksFr:'Closing in French', thanksEn:'Closing in English', infoFr:'Notes in French', infoEn:'Notes in English',
  phrT:'Lines worked out from the mixes', addContact:'+ Contact', role:'Title', cname:'Name', roles:{son:'Sound contact', regie:'Stage management', lumiere:'Lighting contact', prod:'Production contact', autre:'Other title'}, mail:'Email', phone:'Phone', instru:'Instrument', mic:'Mic', stand:'Stand', poste:'Position', vox:'Vocal',
  addRow:'+ Row', forget:'Forget', hPatch:'Drag ≡ to move a row. Position and Vocal (in red) are not in the PDF. Rows with the same position share one zone. Under Mic and Stand, tap a suggestion to use it, × to forget it.',
  addWedge:'+ Wedge', addEar:'+ Ear', addSide:'+ Sidefills', hCirc:'Numbers follow on by themselves. Type one to force it, clear it to go back to automatic.',
@@ -42,13 +42,14 @@ const W = 277, H = 165, KEY = 'fiche-son-v1';
 const COLORS = ['#8fb3ea', '#f3c67a', '#a9d49a', '#e8a6b8', '#d9d9d5', '#ffffff'];
 const DIM = {zone:[48,28], wedge:[24,14], side:[24,14], ear:[24,9], mic:[9,9], pow:[9,14]};
 const row = () => ({id:uid(), instru:'', mic:'', pied:'', insert:'', poste:'', chant:false});
+const POLI = {helloFr:'Bonjour,', helloEn:'Hello,', thanksFr:'Merci !!!', thanksEn:'Thank you!!!'};
 const INFO = {fr:'Prévoir au minimum 1H30 pour la mise en place du backline et les balances.', en:'Please allow at least 1h30 for backline set-up and soundcheck.'};
 const CF = ['name', 'mail', 'tel'], ROLES = ['son', 'regie', 'lumiere', 'prod', 'autre'];
 const person = (role = 'son', o = {}) => ({id:uid(), role, title:'', name:'', mail:'', tel:'', ...o});
 const PHR = ['retFr', 'retEn', 'sideFr', 'sideEn'];
 const fresh = () => ({...blank(), year:String(new Date().getFullYear()), infoFr:INFO.fr, infoEn:INFO.en, contacts:[person('son', store.contact)]});
 // phrases des retours et des sides ; null = calculée depuis les circuits
-const blank = () => ({phr:{retFr:null, retEn:null, sideFr:null, sideEn:null}, app:'fiche-son', v:1, id:uid(), name:'', year:'', infoFr:'', infoEn:'', contacts:[person()], rows:[row()], circuits:[], items:{}, dirty:false});
+const blank = () => ({phr:{retFr:null, retEn:null, sideFr:null, sideEn:null}, app:'fiche-son', v:1, id:uid(), name:'', year:'', infoFr:'', infoEn:'', ...POLI, contacts:[person()], rows:[row()], circuits:[], items:{}, dirty:false});
 const str = (v, n = 4000) => typeof v === 'string' ? v.slice(0, n) : typeof v === 'number' ? String(v) : '';
 const lim = (v, a, b, d) => Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d;
 const okId = v => /^[a-z0-9]{1,40}$/i.test(v || '') ? v : uid();
@@ -57,6 +58,7 @@ function clean(o) { // relit une fiche venue d'un fichier ou du navigateur
   const f = blank();
   f.id = okId(o.id); f.dirty = !!o.dirty;
   for (const k of ['name','year','infoFr','infoEn']) f[k] = str(o[k]);
+  for (const k in POLI) f[k] = typeof o[k] === 'string' ? str(o[k], 300) : /hello/.test(k) && /^\s*(bonjour|hello)/i.test(f['info' + k.slice(-2)]) || /thanks/.test(k) && /(merci|thank)/i.test(f['info' + k.slice(-2)]) ? '' : POLI[k];
   f.contacts = Array.isArray(o.contacts) ? o.contacts.slice(0, 8).map(c => person(ROLES.includes(c?.role) ? c.role : 'autre', {title:str(c?.title, 100), name:str(c?.name, 300), mail:str(c?.mail, 300), tel:str(c?.tel, 100)}))
     : [person('son', {name:str(o.cName, 300), mail:str(o.cMail, 300), tel:str(o.cTel, 100)})]; // avant la version 5
   if (o.phr) for (const k of PHR) f.phr[k] = typeof o.phr[k] === 'string' ? str(o.phr[k]) : null;
@@ -470,7 +472,7 @@ $('bMag').onclick = () => { store.mag = !store.mag; $('bMag').setAttribute('aria
 $('bShow').onclick = () => { mark(); for (const i of Object.values(F.items)) delete i.hidden; done(); };
 
 /* ---------- Patch ---------- */
-const COLS = ['instru', 'mic', 'pied', 'insert', 'poste'], LAB = {instru:'instru', mic:'mic', pied:'stand', poste:'poste'};
+const COLS = ['instru', 'mic', 'pied', 'poste'], LAB = {instru:'instru', mic:'mic', pied:'stand', poste:'poste'};
 function drawRows() {
   $('rows').innerHTML = F.rows.map((r, i) => `<div class="r" data-id="${r.id}"><div class="n"><i>≡</i>${i + 1}</div>${COLS.map(c => `<input data-c="${c}" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="characters" enterkeyhint="next" aria-label="${esc((LAB[c] ? t(LAB[c]) : 'Insert') + ' ' + (i + 1))}" value="${esc(r[c])}">`).join('')}<label><input type="checkbox" aria-label="${esc(t('vox') + ' ' + (i + 1))}"${r.chant ? ' checked' : ''}></label><button class="x" aria-label="${esc(t('delF') + ' ' + (i + 1))}">×</button></div>`).join('');
 }
@@ -545,7 +547,7 @@ $('chips').addEventListener('click', e => {
   const g = chipDo[b.dataset.i], r = rowOf(el), c = el.dataset.c, line = el.closest('.r'), cell = k => line.querySelector(`[data-c="${k}"]`);
   if (c === 'poste') { el.value = g.v; el.dispatchEvent(new Event('change', {bubbles:true})); return hideChips(); }
   mark(); r[c] = el.value = g.v; if (c === 'mic' && g.p) r.pied = cell('pied').value = g.p;
-  hideChips(); head(); later(); cell(r.pied ? 'insert' : 'pied').focus();
+  hideChips(); head(); later(); cell(r.pied ? 'poste' : 'pied').focus();
 });
 
 /* ---------- Circuits ---------- */
@@ -569,7 +571,7 @@ $('circs').addEventListener('change', e => { const c = F.circuits.find(c => c.id
 $('circs').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) e.target.blur(); });
 
 /* ---------- Infos ---------- */
-const INF = {iName:'name', iYear:'year', iInfoFr:'infoFr', iInfoEn:'infoEn'};
+const INF = {iName:'name', iYear:'year', iInfoFr:'infoFr', iInfoEn:'infoEn', iHelloFr:'helloFr', iHelloEn:'helloEn', iThanksFr:'thanksFr', iThanksEn:'thanksEn'};
 for (const [id, k] of Object.entries(INF)) $(id).addEventListener('input', e => { mark(k); F[k] = e.target.value; head(); later(); });
 // contacts : le premier « son » est retenu pour les fiches suivantes
 function drawContacts() {
@@ -701,21 +703,22 @@ function makePdf() {
   });
   const foot = Math.max(0, CT.length - 1) * 5.8, contact = () => contacts(105, 184, 287 - foot, 5.8, 4);
   put(t('title'), 105, 22, 7, 'bold'); put(title, 105, 32, 7, 'bolditalic', 'center', 180);
-  let y = 45; const L = store.lang === 'en' ? 'En' : 'Fr', info = [(L === 'En' && F.infoEn.trim() ? F.infoEn : F.infoFr.trim() ? F.infoFr : F.infoEn).trimEnd(), phrase(F, 'ret' + L), phrase(F, 'side' + L)].filter(x => x.trim()).join('\n');
+  let y = 45; const L = store.lang === 'en' ? 'En' : 'Fr', thanks = F['thanks' + L].trim(), keep = thanks ? 9 : 0, info = [F['hello' + L], (L === 'En' && F.infoEn.trim() ? F.infoEn : F.infoFr.trim() ? F.infoFr : F.infoEn).trimEnd(), phrase(F, 'ret' + L), phrase(F, 'side' + L)].filter(x => x.trim()).join('\n');
   if (info.trim()) { doc.setFont('helvetica', 'normal'); doc.setFontSize(4.1 * PT); for (const l of doc.splitTextToSize(pdfText(info), 180)) { if (y > 276 - foot) { doc.addPage('a4', 'portrait'); y = 20; } put(l, 15, y, 4.1, 'normal', 'left'); y += 6; } y += 5; }
   // patch
-  const rows = F.rows.slice(); const vide = r => !['instru','mic','pied','insert'].some(k => r[k].trim());
+  const rows = F.rows.slice(); const vide = r => !['instru','mic','pied'].some(k => r[k].trim());
   while (rows.length && vide(rows[rows.length - 1])) rows.pop();
-  const cw = [13, 57, 48, 30, 32], cx = cw.map((_, i) => 15 + cw.slice(0, i).reduce((a, b) => a + b, 0)), hd = ['', t('instru'), t('mic'), t('stand'), 'Insert'].map(s => s.toUpperCase());
+  const cw = [13, 67, 60, 40], cx = cw.map((_, i) => 15 + cw.slice(0, i).reduce((a, b) => a + b, 0)), hd = ['', t('instru'), t('mic'), t('stand')].map(s => s.toUpperCase());
   let i = 0, first = true;
   while (i < rows.length) {
-    if (!first || y > 240 - foot) { contact(); doc.addPage('a4', 'portrait'); y = 20; }
+    if (!first || y > 240 - foot - keep) { contact(); doc.addPage('a4', 'portrait'); y = 20; }
     put(`${t('patchT')} ${title}` + (first ? '' : ` (${t('suite')})`), 105, y + 3, 5, 'bold', 'center', 180); y += 9;
-    const room = 279 - foot - y, left = rows.length - i, h = Math.max(5.4, Math.min(7.4, room / (left + 1))), n = Math.min(left, Math.floor(room / h + .001) - 1);
+    const room = 279 - foot - keep - y, left = rows.length - i, h = Math.max(5.4, Math.min(7.4, room / (left + 1))), n = Math.min(left, Math.floor(room / h + .001) - 1);
     const line = (cells, head) => { doc.setDrawColor('#111111'); doc.setLineWidth(.2); cells.forEach((s, j) => { if (head && j) doc.setFillColor('#d0d0d0'); doc.rect(cx[j], y, cw[j], h, head && j ? 'FD' : 'S'); if (s) put(s, cx[j] + cw[j] / 2, y + h / 2 + 1.35, 3.8, head ? 'bold' : 'normal', 'center', cw[j] - 2); }); y += h; };
-    line(hd, true); for (let j = 0; j < n; j++, i++) line([String(i + 1), ...['instru','mic','pied','insert'].map(k => rows[i][k].trim())]);
+    line(hd, true); for (let j = 0; j < n; j++, i++) line([String(i + 1), ...['instru','mic','pied'].map(k => rows[i][k].trim())]);
     first = false;
   }
+  if (thanks) { if (y > 276 - foot) { contact(); doc.addPage('a4', 'portrait'); y = 20; } put(thanks, 105, y + 9, 5, 'bold', 'center', 180); }
   contact();
   // plan
   doc.addPage('a4', 'landscape'); put(`${t('planT')} ${title}`, 148.5, 13, 5.6, 'bold', 'center', 270);

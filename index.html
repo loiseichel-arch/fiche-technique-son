@@ -55,10 +55,10 @@ main[data-view=patch] #right,main[data-view=plan] #left{display:none}
 <style>
 [role=tablist]{display:flex;gap:6px;padding:10px 10px 0}
 .body{flex:1;overflow:auto;padding:10px;-webkit-overflow-scrolling:touch}
-.grid{min-width:560px}
-.r{display:grid;grid-template-columns:48px 1.7fr 1.6fr 1.05fr .8fr 1.1fr 46px 32px;align-items:stretch;border-bottom:1px solid var(--line)}
+.grid{min-width:500px}
+.r{display:grid;grid-template-columns:48px 1.8fr 1.7fr 1.05fr 1.15fr 46px 32px;align-items:stretch;border-bottom:1px solid var(--line)}
 .r.head{position:sticky;top:-10px;z-index:2;background:var(--pane);font-size:13px;color:var(--soft);padding:6px 0}
-.r.head span{padding:0 6px}.r.head span:nth-child(n+6){color:var(--red)}
+.r.head span{padding:0 6px}.r.head span:nth-child(n+5){color:var(--red)}
 .r input:not([type=checkbox]){border:0;border-left:1px solid var(--line);border-radius:0;padding:10px 4px 10px 5px;background:none;height:44px}
 .r .n{display:grid;place-items:center;font-weight:700;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .r .n{grid-auto-flow:column;gap:3px;place-content:center}.r .n i{font-style:normal;font-weight:400;font-size:20px;line-height:1;color:var(--soft)}
@@ -71,7 +71,7 @@ main[data-view=patch] #right,main[data-view=plan] #left{display:none}
 .hint{color:var(--soft);font-size:14px;margin:10px 2px;max-width:62ch}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 #chips{position:fixed;z-index:9;display:flex;flex-wrap:wrap;gap:6px;padding:6px;background:var(--pane);border:1px solid var(--line);border-radius:8px;max-width:360px;box-shadow:0 6px 20px #0004}
-.f{display:grid;gap:10px;grid-template-columns:2fr 1fr}.f>label,.two label{display:block;font-size:14px;color:var(--soft)}.f>label input,.two textarea{color:var(--ink);margin-top:3px}
+.f{display:grid;gap:10px;grid-template-columns:2fr 1fr}.f>label,.two label{display:block;font-size:14px;color:var(--soft)}.f>label input,.two textarea,.two input{color:var(--ink);margin-top:3px}
 .two{display:grid;gap:10px;grid-template-columns:1fr 1fr;margin:12px 0}
 .phr{margin-top:6px}.phr label[hidden]{display:block!important;visibility:hidden;height:0}.phr textarea{min-height:0!important;resize:none}
 .two textarea{min-height:130px;resize:vertical;line-height:1.45}
@@ -88,13 +88,15 @@ select{min-height:44px;font-size:16px;border:1px solid var(--line);border-radius
   </div>
   <div class="body" id="pInfos">
     <div class="f"><label><span data-t="group"></span><input id="iName" autocomplete="off"></label><label><span data-t="year"></span><input id="iYear" autocomplete="off"></label></div>
+    <div class="two"><label><span data-t="helloFr"></span><input id="iHelloFr" lang="fr" autocomplete="off"></label><label><span data-t="helloEn"></span><input id="iHelloEn" lang="en" autocomplete="off"></label></div>
     <div class="two"><label><span data-t="infoFr"></span><textarea id="iInfoFr" lang="fr"></textarea></label><label><span data-t="infoEn"></span><textarea id="iInfoEn" lang="en"></textarea></label></div>
     <div id="phrT"><p class="hint" data-t="phrT" style="margin:0 2px"></p><div class="two phr"><label><textarea id="p_retFr" rows="3" lang="fr" aria-label="retFr"></textarea><button hidden>Auto</button></label><label><textarea id="p_retEn" rows="3" lang="en" aria-label="retEn"></textarea><button hidden>Auto</button></label><label><textarea id="p_sideFr" rows="3" lang="fr" aria-label="sideFr"></textarea><button hidden>Auto</button></label><label><textarea id="p_sideEn" rows="3" lang="en" aria-label="sideEn"></textarea><button hidden>Auto</button></label></div></div>
+    <div class="two"><label><span data-t="thanksFr"></span><input id="iThanksFr" lang="fr" autocomplete="off"></label><label><span data-t="thanksEn"></span><input id="iThanksEn" lang="en" autocomplete="off"></label></div>
     <div id="contacts"></div>
     <div class="acts"><button id="bContact" data-t="addContact"></button></div>
   </div>
   <div class="body" id="pPatch">
-    <div class="grid"><div class="r head"><span>N°</span><span data-t="instru"></span><span data-t="mic"></span><span data-t="stand"></span><span>Insert</span><span data-t="poste"></span><span data-t="vox"></span><span></span></div><div id="rows"></div></div>
+    <div class="grid"><div class="r head"><span>N°</span><span data-t="instru"></span><span data-t="mic"></span><span data-t="stand"></span><span data-t="poste"></span><span data-t="vox"></span><span></span></div><div id="rows"></div></div>
     <div class="acts"><button id="bRow" data-t="addRow"></button></div>
     <p class="hint" data-t="hPatch"></p>
   </div>
