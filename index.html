@@ -75,8 +75,9 @@ main[data-view=patch] #right,main[data-view=plan] #left{display:none}
 .two{display:grid;gap:10px;grid-template-columns:1fr 1fr;margin:12px 0}
 .phr{margin-top:6px}.phr label[hidden]{display:block!important;visibility:hidden;height:0}.phr textarea{min-height:0!important;resize:none}
 .two textarea{min-height:130px;resize:vertical;line-height:1.45}
-.f3{grid-template-columns:1fr 1fr 1fr}
-@media(max-width:560px){.two,.f3{grid-template-columns:1fr}}
+.ct{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:8px 10px;padding:12px 0;border-top:1px solid var(--line)}.ct .who{grid-column:1/-1;display:flex;gap:8px}.ct .who button{margin-left:auto}.ct .who input{max-width:240px}.ct label{font-size:14px;color:var(--soft)}.ct label input{color:var(--ink);margin-top:3px}
+select{min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:6px;background:var(--pane);padding:0 10px;font-weight:700}
+@media(max-width:560px){.two,.ct{grid-template-columns:1fr}}
 .c{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .c b{flex:0 0 74px}.c .num{width:84px;text-align:center;font-weight:700}
 .step{display:flex;align-items:center;gap:6px}.step output{min-width:22px;text-align:center}
@@ -89,7 +90,8 @@ main[data-view=patch] #right,main[data-view=plan] #left{display:none}
     <div class="f"><label><span data-t="group"></span><input id="iName" autocomplete="off"></label><label><span data-t="year"></span><input id="iYear" autocomplete="off"></label></div>
     <div class="two"><label><span data-t="infoFr"></span><textarea id="iInfoFr" lang="fr"></textarea></label><label><span data-t="infoEn"></span><textarea id="iInfoEn" lang="en"></textarea></label></div>
     <div id="phrT"><p class="hint" data-t="phrT" style="margin:0 2px"></p><div class="two phr"><label><textarea id="p_retFr" rows="3" lang="fr" aria-label="retFr"></textarea><button hidden>Auto</button></label><label><textarea id="p_retEn" rows="3" lang="en" aria-label="retEn"></textarea><button hidden>Auto</button></label><label><textarea id="p_sideFr" rows="3" lang="fr" aria-label="sideFr"></textarea><button hidden>Auto</button></label><label><textarea id="p_sideEn" rows="3" lang="en" aria-label="sideEn"></textarea><button hidden>Auto</button></label></div></div>
-    <div class="f f3"><label><span data-t="contact"></span><input id="iCName" autocomplete="off"></label><label><span data-t="mail"></span><input id="iCMail" inputmode="email" autocapitalize="off" autocomplete="off"></label><label><span data-t="phone"></span><input id="iCTel" inputmode="tel" autocomplete="off"></label></div>
+    <div id="contacts"></div>
+    <div class="acts"><button id="bContact" data-t="addContact"></button></div>
   </div>
   <div class="body" id="pPatch">
     <div class="grid"><div class="r head"><span>N°</span><span data-t="instru"></span><span data-t="mic"></span><span data-t="stand"></span><span>Insert</span><span data-t="poste"></span><span data-t="vox"></span><span></span></div><div id="rows"></div></div>

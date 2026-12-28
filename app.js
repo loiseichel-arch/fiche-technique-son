@@ -9,7 +9,7 @@ const norm = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
 const T = {
 fr: {fiches:'Fiches', undo:'Annuler', redo:'Rétablir', vPatch:'Patch', vBoth:'Les deux', vPlan:'Plan', save:'Enregistrer',
  tInfos:'Infos', tPatch:'Patch', tCirc:'Circuits', group:'Groupe', year:'Année', infoFr:'Infos en français', infoEn:'Infos en anglais',
- phrT:'Phrases calculées depuis les circuits', contact:'Contact son', mail:'E-mail', phone:'Téléphone', instru:'Instru', mic:'Mic', stand:'Pied', poste:'Poste', vox:'Chant',
+ phrT:'Phrases calculées depuis les circuits', addContact:'+ Contact', role:'Titre', cname:'Nom', roles:{son:'Contact son', regie:'Contact régie', lumiere:'Contact lumière', prod:'Contact production', autre:'Autre titre'}, mail:'E-mail', phone:'Téléphone', instru:'Instru', mic:'Mic', stand:'Pied', poste:'Poste', vox:'Chant',
  addRow:'+ Ligne', forget:'Oublier', hPatch:'Glisse ≡ pour déplacer une ligne. Poste et Chant (en rouge) ne sont pas dans le PDF. Un même poste sur plusieurs lignes fait une seule zone. Sous Mic et Pied, touche une proposition pour la prendre, × pour l’oublier.',
  addWedge:'+ Retour', addEar:'+ Ear', addSide:'+ Sides', hCirc:'Les numéros se suivent tout seuls. Tape dans la case pour en imposer un, vide-la pour revenir au numéro automatique.',
  wedge:'Retour', ear:'Ear', side:'Sides', mono:'Mono', stereo:'Stéréo', qty:'Nombre', addPow:'+ 220V', addZone:'+ Zone libre', magnet:'Aimant',
@@ -20,10 +20,10 @@ fr: {fiches:'Fiches', undo:'Annuler', redo:'Rétablir', vPatch:'Patch', vBoth:'L
  delQ:n => `Supprimer « ${n} » de cet appareil ?`, delP:'Un fichier déjà enregistré n’est pas touché.',
  same:n => `« ${n} » est déjà sur cet appareil`, sameP:'Que faire de la fiche ouverte ?', repl:'Remplacer', both:'Garder les deux',
  bad:'Ce fichier n’est pas une fiche technique lisible.', fail:'L’enregistrement n’a pas abouti.', noEn:'Infos en anglais vides : le texte français est utilisé.', pdfKo:'Le PDF n’a pas pu être créé.', opened:'Fiche ouverte',
- title:'FICHE TECHNIQUE SON', patchT:'PATCH LIST', planT:'PLAN DE SCÈNE', contactP:'Contact son', suite:'suite'},
+ title:'FICHE TECHNIQUE SON', patchT:'PATCH LIST', planT:'PLAN DE SCÈNE', suite:'suite'},
 en: {fiches:'Riders', undo:'Undo', redo:'Redo', vPatch:'Patch', vBoth:'Both', vPlan:'Plot', save:'Save',
  tInfos:'Info', tPatch:'Patch', tCirc:'Mixes', group:'Band', year:'Year', infoFr:'Notes in French', infoEn:'Notes in English',
- phrT:'Lines worked out from the mixes', contact:'Sound contact', mail:'Email', phone:'Phone', instru:'Instrument', mic:'Mic', stand:'Stand', poste:'Position', vox:'Vocal',
+ phrT:'Lines worked out from the mixes', addContact:'+ Contact', role:'Title', cname:'Name', roles:{son:'Sound contact', regie:'Stage management', lumiere:'Lighting contact', prod:'Production contact', autre:'Other title'}, mail:'Email', phone:'Phone', instru:'Instrument', mic:'Mic', stand:'Stand', poste:'Position', vox:'Vocal',
  addRow:'+ Row', forget:'Forget', hPatch:'Drag ≡ to move a row. Position and Vocal (in red) are not in the PDF. Rows with the same position share one zone. Under Mic and Stand, tap a suggestion to use it, × to forget it.',
  addWedge:'+ Wedge', addEar:'+ Ear', addSide:'+ Sidefills', hCirc:'Numbers follow on by themselves. Type one to force it, clear it to go back to automatic.',
  wedge:'Wedge', ear:'Ear', side:'Sidefills', mono:'Mono', stereo:'Stereo', qty:'Count', addPow:'+ 220V', addZone:'+ Free zone', magnet:'Snap',
@@ -34,7 +34,7 @@ en: {fiches:'Riders', undo:'Undo', redo:'Redo', vPatch:'Patch', vBoth:'Both', vP
  delQ:n => `Delete “${n}” from this device?`, delP:'A file you already saved is not affected.',
  same:n => `“${n}” is already on this device`, sameP:'What should happen to the opened rider?', repl:'Replace', both:'Keep both',
  bad:'This file is not a readable rider.', fail:'The file was not saved.', noEn:'English notes are empty: the French text is used.', pdfKo:'The PDF could not be made.', opened:'Rider opened',
- title:'SOUND TECHNICAL RIDER', patchT:'INPUT LIST', planT:'STAGE PLOT', contactP:'Sound contact', suite:'continued'}
+ title:'SOUND TECHNICAL RIDER', patchT:'INPUT LIST', planT:'STAGE PLOT', suite:'continued'}
 };
 
 /* ---------- Données ---------- */
@@ -43,10 +43,12 @@ const COLORS = ['#8fb3ea', '#f3c67a', '#a9d49a', '#e8a6b8', '#d9d9d5', '#ffffff'
 const DIM = {zone:[48,28], wedge:[24,14], side:[24,14], ear:[24,9], mic:[9,9], pow:[9,14]};
 const row = () => ({id:uid(), instru:'', mic:'', pied:'', insert:'', poste:'', chant:false});
 const INFO = {fr:'Prévoir au minimum 1H30 pour la mise en place du backline et les balances.', en:'Please allow at least 1h30 for backline set-up and soundcheck.'};
-const CONTACT = ['cName', 'cMail', 'cTel'], PHR = ['retFr', 'retEn', 'sideFr', 'sideEn'];
-const fresh = () => ({...blank(), year:String(new Date().getFullYear()), infoFr:INFO.fr, infoEn:INFO.en, ...store.contact});
+const CF = ['name', 'mail', 'tel'], ROLES = ['son', 'regie', 'lumiere', 'prod', 'autre'];
+const person = (role = 'son', o = {}) => ({id:uid(), role, title:'', name:'', mail:'', tel:'', ...o});
+const PHR = ['retFr', 'retEn', 'sideFr', 'sideEn'];
+const fresh = () => ({...blank(), year:String(new Date().getFullYear()), infoFr:INFO.fr, infoEn:INFO.en, contacts:[person('son', store.contact)]});
 // phrases des retours et des sides ; null = calculée depuis les circuits
-const blank = () => ({phr:{retFr:null, retEn:null, sideFr:null, sideEn:null}, app:'fiche-son', v:1, id:uid(), name:'', year:'', infoFr:'', infoEn:'', cName:'', cMail:'', cTel:'', rows:[row()], circuits:[], items:{}, dirty:false});
+const blank = () => ({phr:{retFr:null, retEn:null, sideFr:null, sideEn:null}, app:'fiche-son', v:1, id:uid(), name:'', year:'', infoFr:'', infoEn:'', contacts:[person()], rows:[row()], circuits:[], items:{}, dirty:false});
 const str = (v, n = 4000) => typeof v === 'string' ? v.slice(0, n) : typeof v === 'number' ? String(v) : '';
 const lim = (v, a, b, d) => Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d;
 const okId = v => /^[a-z0-9]{1,40}$/i.test(v || '') ? v : uid();
@@ -54,7 +56,9 @@ function clean(o) { // relit une fiche venue d'un fichier ou du navigateur
   if (!o || o.app !== 'fiche-son' || !Array.isArray(o.rows)) return null;
   const f = blank();
   f.id = okId(o.id); f.dirty = !!o.dirty;
-  for (const k of ['name','year','infoFr','infoEn','cName','cMail','cTel']) f[k] = str(o[k]);
+  for (const k of ['name','year','infoFr','infoEn']) f[k] = str(o[k]);
+  f.contacts = Array.isArray(o.contacts) ? o.contacts.slice(0, 8).map(c => person(ROLES.includes(c?.role) ? c.role : 'autre', {title:str(c?.title, 100), name:str(c?.name, 300), mail:str(c?.mail, 300), tel:str(c?.tel, 100)}))
+    : [person('son', {name:str(o.cName, 300), mail:str(o.cMail, 300), tel:str(o.cTel, 100)})]; // avant la version 5
   if (o.phr) for (const k of PHR) f.phr[k] = typeof o.phr[k] === 'string' ? str(o.phr[k]) : null;
   else if (!f.infoFr.trim() && !f.infoEn.trim()) { f.infoFr = INFO.fr; f.infoEn = INFO.en; f.dirty = true; } // fiche d'avant la version 4
   else for (const l of ['Fr', 'En']) { const x = f['info' + l].trim() || f.infoFr; if (/retour|circuit|wedge|monitor/i.test(x)) f.phr['ret' + l] = ''; if (/side/i.test(x)) f.phr['side' + l] = ''; } // déjà écrit à la main : pas de doublon
@@ -100,7 +104,7 @@ function propose(r, what) { // what : 'm' micro, 'p' pied
   const best = list.some(x => x.t < 1) ? 1 : 2;
   return group(list.filter(x => x.t < best)).filter(g => mkey(g.v) !== typed).slice(0, 6);
 }
-let store = {contact:{cName:'', cMail:'', cTel:''}, mag:true, mem:SEED, no:[], list:[], cur:null, lang:'fr', view:'both', tab:'patch'}, canStore = true;
+let store = {contact:{name:'', mail:'', tel:''}, mag:true, mem:SEED, no:[], list:[], cur:null, lang:'fr', view:'both', tab:'patch'}, canStore = true;
 let F, sel = null, undo = [], redo = [], lastTag = null;
 const t = k => T[store.lang][k];
 
@@ -113,7 +117,7 @@ const flush = () => { clearTimeout(pTimer); if (F) persist(); };
 addEventListener('pagehide', flush);
 document.addEventListener('visibilitychange', () => document.hidden && flush());
 
-const adopt = f => { for (const k of CONTACT) if (!store.contact[k] && f[k].trim()) store.contact[k] = f[k]; };
+const adopt = f => { const c = f.contacts.find(c => c.role === 'son'); if (c) for (const k of CF) if (!store.contact[k] && c[k].trim()) store.contact[k] = c[k]; };
 function load(raw) {
   if (raw) {
     store.list = (raw.list || []).map(clean).filter(Boolean);
@@ -124,7 +128,7 @@ function load(raw) {
     if (['patch','both','plan'].includes(raw.view)) store.view = raw.view;
     if (['infos','patch','circ'].includes(raw.tab)) store.tab = raw.tab;
   }
-  if (raw?.contact) for (const k of CONTACT) store.contact[k] = str(raw.contact[k], 300);
+  if (raw?.contact) { const c = raw.contact; store.contact = {name:str(c.name ?? c.cName, 300), mail:str(c.mail ?? c.cMail, 300), tel:str(c.tel ?? c.cTel, 100)}; }
   else for (const f of store.list) adopt(f);
   if (!store.list.length) store.list = [fresh()];
   F = store.list.find(f => f.id === raw?.cur) || store.list[0];
@@ -565,8 +569,18 @@ $('circs').addEventListener('change', e => { const c = F.circuits.find(c => c.id
 $('circs').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) e.target.blur(); });
 
 /* ---------- Infos ---------- */
-const INF = {iName:'name', iYear:'year', iInfoFr:'infoFr', iInfoEn:'infoEn', iCName:'cName', iCMail:'cMail', iCTel:'cTel'};
-for (const [id, k] of Object.entries(INF)) $(id).addEventListener('input', e => { mark(k); F[k] = e.target.value; if (CONTACT.includes(k) && F[k].trim()) store.contact[k] = F[k]; head(); later(); });
+const INF = {iName:'name', iYear:'year', iInfoFr:'infoFr', iInfoEn:'infoEn'};
+for (const [id, k] of Object.entries(INF)) $(id).addEventListener('input', e => { mark(k); F[k] = e.target.value; head(); later(); });
+// contacts : le premier « son » est retenu pour les fiches suivantes
+function drawContacts() {
+  $('contacts').innerHTML = F.contacts.map((c, i) => `<div class="ct" data-i="${i}"><div class="who"><select id="ct${i}_role" aria-label="${esc(t('role'))}">${ROLES.map(r => `<option value="${r}"${r === c.role ? ' selected' : ''}>${esc(t('roles')[r])}</option>`).join('')}</select>${c.role === 'autre' ? `<input id="ct${i}_title" autocomplete="off" placeholder="${esc(t('role'))}" aria-label="${esc(t('role'))}" value="${esc(c.title)}">` : ''}<button class="sq" data-a="x" aria-label="${esc(t('delF'))}">×</button></div>${[['name', 'cname', ''], ['mail', 'mail', 'inputmode="email" autocapitalize="off" spellcheck="false"'], ['tel', 'phone', 'inputmode="tel"']].map(([k, l, a]) => `<label>${esc(t(l))}<input id="ct${i}_${k}" autocomplete="off" ${a} value="${esc(c[k])}"></label>`).join('')}</div>`).join('');
+  $('bContact').disabled = F.contacts.length >= 8;
+}
+const remember = c => { if (c === F.contacts.find(x => x.role === 'son')) for (const k of CF) if (c[k].trim()) store.contact[k] = c[k]; };
+$('contacts').addEventListener('input', e => { const m = e.target.id.match(/^ct(\d)_(name|mail|tel|title)$/); if (!m) return; const c = F.contacts[m[1]]; mark(e.target.id); c[m[2]] = e.target.value; remember(c); head(); later(); });
+$('contacts').addEventListener('change', e => { const m = e.target.id.match(/^ct(\d)_role$/); if (!m) return; const c = F.contacts[m[1]]; mark(); c.role = e.target.value; drawContacts(); head(); later(); });
+$('contacts').addEventListener('click', e => { if (!e.target.closest('[data-a=x]')) return; mark(); F.contacts.splice(e.target.closest('.ct').dataset.i, 1); drawContacts(); head(); later(); });
+$('bContact').onclick = () => { mark(); const free = ROLES.find(r => !F.contacts.some(c => c.role === r)) || 'autre'; F.contacts.push(person(free, free === 'son' ? store.contact : {})); drawContacts(); head(); later(); $(`ct${F.contacts.length - 1}_name`).focus(); };
 function drawPhr() {
   for (const k of PHR) { const v = phrase(F, k), el = $('p_' + k); if (document.activeElement !== el) el.value = v; el.closest('label').hidden = !v && F.phr[k] == null; el.nextElementSibling.hidden = F.phr[k] == null; }
   $('phrT').hidden = PHR.every(k => $('p_' + k).closest('label').hidden);
@@ -595,7 +609,7 @@ function all() {
   $('bMag').setAttribute('aria-pressed', store.mag); $('main').dataset.view = store.view; svg.setAttribute('aria-label', t('planT'));
   $('pInfos').hidden = store.tab !== 'infos'; $('pPatch').hidden = store.tab !== 'patch'; $('pCirc').hidden = store.tab !== 'circ';
   for (const [id, k] of Object.entries(INF)) $(id).value = F[k];
-  drawPhr(); drawRows(); drawCircs(); drawPlan(); inspect(); head();
+  drawContacts(); drawPhr(); drawRows(); drawCircs(); drawPlan(); inspect(); head();
 }
 $('views').onclick = e => { if (e.target.dataset.view) { store.view = e.target.dataset.view; all(); later(); } };
 $('langs').onclick = e => { if (e.target.dataset.lang) { store.lang = e.target.dataset.lang; all(); later(); } };
@@ -665,25 +679,44 @@ function makePdf() {
   const doc = new jspdf.jsPDF({unit:'mm', format:'a4', compress:true}), title = nameOf(F).toUpperCase(), PT = 72 / 25.4;
   doc.setProperties({title:`${t('title')} ${nameOf(F)}`});
   const put = (s, x, y, mm, style = 'normal', align = 'center', max) => { s = pdfText(s); doc.setFont('helvetica', style); doc.setFontSize(mm * PT); if (max) { const w = doc.getTextWidth(s); if (w > max) doc.setFontSize(mm * PT * max / w); } doc.text(s, x, y, {align}); };
-  const c = [F.cName, F.cMail, F.cTel].map(s => s.trim()).filter(Boolean).join('   ');
-  const contact = (y, x = 105, w = 180) => { if (c) { doc.setTextColor('#111111'); put(`${t('contactP')} : ${c}`.replace(' :', store.lang === 'en' ? ':' : ' :'), x, y, 4, 'normal', 'center', w); } };
+  // une ligne par contact, mail et téléphone en liens
+  const CT = F.contacts.filter(c => CF.some(k => c[k].trim())).map(c => {
+    const role = c.role === 'autre' ? c.title.trim() : t('roles')[c.role], mail = c.mail.trim(), tel = c.tel.trim(), out = [];
+    let d = tel.replace(/\(0\)/, '').replace(/[^\d+]/g, ''); if (/^0[1-9]\d{8}$/.test(d)) d = '+33' + d.slice(1); else if (d.startsWith('00')) d = '+' + d.slice(2);
+    const lead = [role, c.name.trim()].filter(Boolean).join(store.lang === 'en' ? ': ' : ' : '); if (lead) out.push({s:lead});
+    if (mail) out.push({s:mail, url:/^[^\s@]+@[^\s@]+$/.test(mail) ? 'mailto:' + mail : ''});
+    if (tel) out.push({s:tel, url:d.length > 5 ? 'tel:' + d : ''});
+    return out;
+  });
+  const contacts = (x, w, y0, step, mm) => CT.forEach((parts, i) => {
+    const y = y0 + i * step, gap = 4; doc.setFont('helvetica', 'normal'); doc.setFontSize(mm * PT);
+    const wide = () => parts.reduce((a, p) => a + doc.getTextWidth(pdfText(p.s)), gap * (parts.length - 1)); let z = mm; const full = wide(); if (full > w) { z = mm * w / full; doc.setFontSize(z * PT); }
+    let X = x - wide() / 2;
+    for (const p of parts) {
+      const q = pdfText(p.s), l = doc.getTextWidth(q); doc.setTextColor(p.url ? '#0b57d0' : '#111111'); doc.text(q, X, y);
+      if (p.url) { doc.setDrawColor('#0b57d0'); doc.setLineWidth(.2); doc.line(X, y + .7, X + l, y + .7); doc.link(X, y - z, l, z * 1.4, {url:p.url}); }
+      X += l + gap;
+    }
+    doc.setTextColor('#111111'); doc.setDrawColor('#111111');
+  });
+  const foot = Math.max(0, CT.length - 1) * 5.8, contact = () => contacts(105, 184, 287 - foot, 5.8, 4);
   put(t('title'), 105, 22, 7, 'bold'); put(title, 105, 32, 7, 'bolditalic', 'center', 180);
   let y = 45; const L = store.lang === 'en' ? 'En' : 'Fr', info = [(L === 'En' && F.infoEn.trim() ? F.infoEn : F.infoFr.trim() ? F.infoFr : F.infoEn).trimEnd(), phrase(F, 'ret' + L), phrase(F, 'side' + L)].filter(x => x.trim()).join('\n');
-  if (info.trim()) { doc.setFont('helvetica', 'normal'); doc.setFontSize(4.1 * PT); for (const l of doc.splitTextToSize(pdfText(info), 180)) { if (y > 276) { doc.addPage('a4', 'portrait'); y = 20; } put(l, 15, y, 4.1, 'normal', 'left'); y += 6; } y += 5; }
+  if (info.trim()) { doc.setFont('helvetica', 'normal'); doc.setFontSize(4.1 * PT); for (const l of doc.splitTextToSize(pdfText(info), 180)) { if (y > 276 - foot) { doc.addPage('a4', 'portrait'); y = 20; } put(l, 15, y, 4.1, 'normal', 'left'); y += 6; } y += 5; }
   // patch
   const rows = F.rows.slice(); const vide = r => !['instru','mic','pied','insert'].some(k => r[k].trim());
   while (rows.length && vide(rows[rows.length - 1])) rows.pop();
   const cw = [13, 57, 48, 30, 32], cx = cw.map((_, i) => 15 + cw.slice(0, i).reduce((a, b) => a + b, 0)), hd = ['', t('instru'), t('mic'), t('stand'), 'Insert'].map(s => s.toUpperCase());
   let i = 0, first = true;
   while (i < rows.length) {
-    if (!first || y > 240) { contact(287); doc.addPage('a4', 'portrait'); y = 20; }
+    if (!first || y > 240 - foot) { contact(); doc.addPage('a4', 'portrait'); y = 20; }
     put(`${t('patchT')} ${title}` + (first ? '' : ` (${t('suite')})`), 105, y + 3, 5, 'bold', 'center', 180); y += 9;
-    const room = 279 - y, left = rows.length - i, h = Math.max(5.4, Math.min(7.4, room / (left + 1))), n = Math.min(left, Math.floor(room / h + .001) - 1);
+    const room = 279 - foot - y, left = rows.length - i, h = Math.max(5.4, Math.min(7.4, room / (left + 1))), n = Math.min(left, Math.floor(room / h + .001) - 1);
     const line = (cells, head) => { doc.setDrawColor('#111111'); doc.setLineWidth(.2); cells.forEach((s, j) => { if (head && j) doc.setFillColor('#d0d0d0'); doc.rect(cx[j], y, cw[j], h, head && j ? 'FD' : 'S'); if (s) put(s, cx[j] + cw[j] / 2, y + h / 2 + 1.35, 3.8, head ? 'bold' : 'normal', 'center', cw[j] - 2); }); y += h; };
     line(hd, true); for (let j = 0; j < n; j++, i++) line([String(i + 1), ...['instru','mic','pied','insert'].map(k => rows[i][k].trim())]);
     first = false;
   }
-  contact(287);
+  contact();
   // plan
   doc.addPage('a4', 'landscape'); put(`${t('planT')} ${title}`, 148.5, 13, 5.6, 'bold', 'center', 270);
   const X = 10, Y = 19; doc.setLineJoin('round'); doc.setDrawColor('#111111'); doc.setLineWidth(.5); doc.rect(X, Y, W, H, 'S');
@@ -694,7 +727,7 @@ function makePdf() {
     else { doc.setFont('helvetica', 'bold'); doc.setFontSize(s.size * PT); doc.setTextColor(s.fill); const q = pdfText(s.s), a = s.r * Math.PI / 180, hw = doc.getTextWidth(q) / 2, b = s.size * .36; doc.text(q, X + s.x - hw * Math.cos(a) - b * Math.sin(a), Y + s.y - hw * Math.sin(a) + b * Math.cos(a), {angle:-s.r}); }
   }
   doc.setTextColor('#111111'); put(t('front'), 148.5, 190, 4.6, 'bold');
-  contact(200, 148.5, 270);
+  { const n = CT.length, st = n > 1 ? Math.min(5, 9.5 / (n - 1)) : 0; contacts(148.5, 270, n > 1 ? 196.5 : 200, st, n > 1 ? Math.min(3.8, st * .8) : 4); }
   return doc;
 }
 $('bPdf').onclick = async () => {
