@@ -2,7 +2,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const VERSION = 9;
+const VERSION = 10;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const norm = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
@@ -21,7 +21,7 @@ fr: {fiches:'Fiches', undo:'Annuler', redo:'Rétablir', vPatch:'Patch', vBoth:'L
  delQ:n => `Supprimer « ${n} » de cet appareil ?`, delP:'Un fichier déjà enregistré n’est pas touché.',
  same:n => `« ${n} » est déjà sur cet appareil`, sameP:'Que faire de la fiche ouverte ?', repl:'Remplacer', both:'Garder les deux',
  bad:'Ce fichier n’est pas une fiche technique lisible.', fail:'L’enregistrement n’a pas abouti.', noEn:'Infos en anglais vides : le texte français est utilisé.', pdfKo:'Le PDF n’a pas pu être créé.', export:'Exporter', std:'Standard', one:'1 page', long:'Trop long pour tenir sur 1 page en restant lisible : affiché en Standard.', preview:'Aperçu', wait:'Préparation de l’aperçu…', noPv:'L’aperçu ne s’affiche pas, mais tu peux exporter le PDF.', page:'Page', opened:'Fiche ouverte',
- title:'FICHE TECHNIQUE SON', patchT:'PATCH LIST', planT:'PLAN DE SCÈNE', suite:'suite'},
+ title:'FICHE TECHNIQUE SON', planT:'Plan de scène'},
 en: {fiches:'Riders', undo:'Undo', redo:'Redo', vPatch:'Patch', vBoth:'Both', vPlan:'Plot', save:'Save',
  tInfos:'Info', tPatch:'Patch', tCirc:'Mixes', group:'Band', year:'Year', helloFr:'Opening in French', helloEn:'Opening in English', thanksFr:'Closing in French', thanksEn:'Closing in English', infoFr:'Notes in French', infoEn:'Notes in English',
  phrT:'Lines worked out from the mixes', addContact:'+ Contact', role:'Title', cname:'Name', roles:{son:'Sound contact', regie:'Stage management', lumiere:'Lighting contact', prod:'Production contact', autre:'Other title'}, mail:'Email', phone:'Phone', instru:'Instrument', mic:'Mic', stand:'Stand', poste:'Position', vox:'Vocal',
@@ -35,7 +35,7 @@ en: {fiches:'Riders', undo:'Undo', redo:'Redo', vPatch:'Patch', vBoth:'Both', vP
  delQ:n => `Delete “${n}” from this device?`, delP:'A file you already saved is not affected.',
  same:n => `“${n}” is already on this device`, sameP:'What should happen to the opened rider?', repl:'Replace', both:'Keep both',
  bad:'This file is not a readable rider.', fail:'The file was not saved.', noEn:'English notes are empty: the French text is used.', pdfKo:'The PDF could not be made.', export:'Export', std:'Standard', one:'1 page', long:'Too long to stay readable on 1 page: shown as Standard.', preview:'Preview', wait:'Preparing the preview…', noPv:'The preview does not show, but you can export the PDF.', page:'Page', opened:'Rider opened',
- title:'SOUND TECHNICAL RIDER', patchT:'INPUT LIST', planT:'STAGE PLOT', suite:'continued'}
+ title:'SOUND TECHNICAL RIDER', planT:'Stage plot'}
 };
 
 /* ---------- Données ---------- */
@@ -708,11 +708,12 @@ function makePdf() {
   const foot = Math.max(0, CT.length - 1) * 5.8, contact = () => contacts(105, 184, 287 - foot, 5.8, 4);
   put(t('title'), 105, 22, 7, 'bold'); put(title, 105, 32, 7, 'bolditalic', 'center', 180);
   let y = 45; const L = store.lang === 'en' ? 'En' : 'Fr', thanks = F['thanks' + L].trim(), keep = thanks ? 9 : 0, info = [F['hello' + L], (L === 'En' && F.infoEn.trim() ? F.infoEn : F.infoFr.trim() ? F.infoFr : F.infoEn).trimEnd(), phrase(F, 'ret' + L), phrase(F, 'side' + L)].filter(x => x.trim()).join('\n');
-  if (info.trim()) { doc.setFont('helvetica', 'normal'); doc.setFontSize(4.1 * PT); for (const l of doc.splitTextToSize(pdfText(info), 180)) { if (y > 276 - foot) { doc.addPage('a4', 'portrait'); y = 20; } put(l, 15, y, 4.1, 'normal', 'left'); y += 6; } y += 5; }
+  if (info.trim()) { doc.setFont('helvetica', 'normal'); doc.setFontSize(4.1 * PT); for (const l of doc.splitTextToSize(pdfText(info), 180)) { if (y > 276 - foot) { newPage(); } put(l, 15, y, 4.1, 'normal', 'left'); y += 6; } y += 5; }
   // patch
   const rows = F.rows.slice(); const vide = r => !['instru','mic','pied'].some(k => r[k].trim());
   while (rows.length && vide(rows[rows.length - 1])) rows.pop();
   const cw = [13, 67, 60, 40], cx = cw.map((_, i) => 15 + cw.slice(0, i).reduce((a, b) => a + b, 0)), hd = ['', t('instru'), t('mic'), t('stand')].map(s => s.toUpperCase());
+  function newPage() { doc.addPage('a4', 'portrait'); put(title, 105, 17, 5.6, 'bold', 'center', 180); y = 25; } // en-tête : le nom du groupe
   let i = 0, first = true;
   const line = (cells, head, h, mm = 3.8) => { doc.setDrawColor('#111111'); doc.setLineWidth(.2); cells.forEach((s, j) => { if (head && j) doc.setFillColor('#d0d0d0'); doc.rect(cx[j], y, cw[j], h, head && j ? 'FD' : 'S'); if (s) put(s, cx[j] + cw[j] / 2, y + h / 2 + mm * .355, mm, head ? 'bold' : 'normal', 'center', cw[j] - 2); }); y += h; };
   const cells = i => [String(i + 1), ...['instru','mic','pied'].map(k => rows[i][k].trim())];
@@ -727,12 +728,11 @@ function makePdf() {
     doc.setTextColor('#111111');
   };
   if (F.onePage) { // tout sur une page : patch, plan, merci, contacts
-    const n = rows.length ? rows.length + 1 : 0, head = n ? 9 : 0, room = 287 - foot - (thanks ? 16 : 8) - 5 - y - head - 10; // place pour le tableau et le plan
+    const n = rows.length ? rows.length + 1 : 0, gap = n ? 6 : 0, room = 287 - foot - (thanks ? 16 : 8) - 5 - y - gap; // place pour le tableau et le plan
     let S = 180 / W, h = 0; const ok = doc.getNumberOfPages() === 1;
     if (n) { h = Math.min(7.4, (room - H * S) / n); if (h < 4.8) { h = 4.5; S = Math.min(S, (room - n * h) / H); } } else S = Math.min(S, room / H);
     if (ok && S >= .5) {
-      if (n) { put(`${t('patchT')} ${title}`, 105, y + 3, 5, 'bold', 'center', 180); y += 9; const mm = 3.8 * Math.min(1, h / 5.4); line(hd, true, h, mm); for (let j = 0; j < rows.length; j++) line(cells(j), false, h, mm); }
-      put(`${t('planT')} ${title}`, 105, y + 7.5, 5, 'bold', 'center', 180); y += 10;
+      if (n) { const mm = 3.8 * Math.min(1, h / 5.4); line(hd, true, h, mm); for (let j = 0; j < rows.length; j++) line(cells(j), false, h, mm); y += gap; }
       stage(105 - W * S / 2, y, S); y += H * S + 5; put(t('front'), 105, y, 3.8, 'bold');
       if (thanks) put(thanks, 105, y + 8, 5, 'bold', 'center', 180);
       contact(); return doc;
@@ -740,16 +740,15 @@ function makePdf() {
     doc.tooLong = true;
   }
   while (i < rows.length) {
-    if (!first || y > 240 - foot - keep) { contact(); doc.addPage('a4', 'portrait'); y = 20; }
-    put(`${t('patchT')} ${title}` + (first ? '' : ` (${t('suite')})`), 105, y + 3, 5, 'bold', 'center', 180); y += 9;
+    if (!first || y > 240 - foot - keep) { contact(); newPage(); }
     const room = 279 - foot - keep - y, left = rows.length - i, h = Math.max(5.4, Math.min(7.4, room / (left + 1))), n = Math.min(left, Math.floor(room / h + .001) - 1);
     line(hd, true, h); for (let j = 0; j < n; j++, i++) line(cells(i), false, h);
     first = false;
   }
-  if (thanks) { if (y > 276 - foot) { contact(); doc.addPage('a4', 'portrait'); y = 20; } put(thanks, 105, y + 9, 5, 'bold', 'center', 180); }
+  if (thanks) { if (y > 276 - foot) { contact(); newPage(); } put(thanks, 105, y + 9, 5, 'bold', 'center', 180); }
   contact();
   // plan
-  doc.addPage('a4', 'landscape'); put(`${t('planT')} ${title}`, 148.5, 13, 5.6, 'bold', 'center', 270);
+  doc.addPage('a4', 'landscape'); put(title, 148.5, 13, 5.6, 'bold', 'center', 270);
   stage(10, 19, 1); put(t('front'), 148.5, 190, 4.6, 'bold');
   { const n = CT.length, st = n > 1 ? Math.min(5, 9.5 / (n - 1)) : 0; contacts(148.5, 270, n > 1 ? 196.5 : 200, st, n > 1 ? Math.min(3.8, st * .8) : 4); }
   return doc;
